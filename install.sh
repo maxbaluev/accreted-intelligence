@@ -900,8 +900,21 @@ elif [ "$DRY_RUN" != 1 ] && [ "${ACC_INSTALL:-}" != "source" ] && prebuilt_fetch
 else
   [ "${ACC_INSTALL:-}" = "source" ] && say "ACC_INSTALL=source — prebuilt lane skipped, building from source"
   if act "cargo build --release --locked" cargo build --release --locked \
-     && act "cargo install --path . --locked --force" bash -c 'cargo install --path "'"$REPO"'" --locked --force >/dev/null'; then
-    ACC_BIN="$(command -v acc || echo "$REPO/target/release/acc")"
+     && act "cargo install --path . --locked --force --root $HOME/.local" bash -c 'cargo install --path "$1" --locked --force --root "$2" >/dev/null' sh "$REPO" "$HOME/.local"; then
+    ACC_BIN="$BIN_DIR/acc"
+    hash -r 2>/dev/null || true
+    if [ "$DRY_RUN" != 1 ]; then
+      SOURCE_ID="$("$ACC_BIN" --version 2>/dev/null | awk 'NR==1{print $2}' || echo '')"
+      SOURCE_VER="${SOURCE_ID%%+*}"
+      SOURCE_SHA=""
+      case "$SOURCE_ID" in *+*) SOURCE_SHA="${SOURCE_ID#*+}" ;; esac
+      if [ -z "$SOURCE_ID" ] \
+         || { [ -n "$SRC_VER" ] && [ "$SOURCE_VER" != "$SRC_VER" ]; } \
+         || { [ -n "$HEAD_SHA" ] && [ "$SOURCE_SHA" != "$HEAD_SHA" ]; }; then
+        phase_result "binary" "failed" "source install wrote $ACC_BIN but it reports '${SOURCE_ID:-unknown}' (wanted ${SRC_VER:-unknown}+${HEAD_SHA:-<sha>})" "inspect PATH/root mismatch, then re-run ./install.sh"
+        exit 1
+      fi
+    fi
     phase_result "binary" "$([ "$DRY_RUN" = 1 ] && echo would || echo ok)" "acc built + installed at $ACC_BIN" "phase 4: encoder env"
   else
     phase_result "binary" "failed" "cargo build/install failed" "fix the build error above, then re-run ./install.sh"; exit 1
