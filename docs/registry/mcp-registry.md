@@ -15,7 +15,7 @@ As of the current checked metadata:
 - Registry name: `io.github.maxbaluev/accint`
 - Latest endpoint:
   `https://registry.modelcontextprotocol.io/v0.1/servers/io.github.maxbaluev%2Faccint/versions/latest`
-- Current metadata version: `version: 0.1.6`
+- Current metadata version: `version: 0.1.12`
 - Package type: `registryType: mcpb`
 - Platform bundles: macOS aarch64, Linux aarch64, Linux x86_64, Windows x86_64
 - Transport: stdio
@@ -72,20 +72,20 @@ extension/name or in the repository path.
 After the normal release assets exist on GitHub:
 
 ```bash
-scripts/prepare-mcpb-release-assets.sh v0.1.6
+scripts/prepare-mcpb-release-assets.sh v0.1.12
 ```
 
 This creates:
 
 ```text
-dist/acc-mcp-v0.1.6-aarch64-apple-darwin.mcpb
-dist/acc-mcp-v0.1.6-aarch64-apple-darwin.sha256
-dist/acc-mcp-v0.1.6-aarch64-unknown-linux-musl.mcpb
-dist/acc-mcp-v0.1.6-aarch64-unknown-linux-musl.sha256
-dist/acc-mcp-v0.1.6-x86_64-unknown-linux-musl.mcpb
-dist/acc-mcp-v0.1.6-x86_64-unknown-linux-musl.sha256
-dist/acc-mcp-v0.1.6-x86_64-pc-windows-msvc.mcpb
-dist/acc-mcp-v0.1.6-x86_64-pc-windows-msvc.sha256
+dist/acc-mcp-v0.1.12-aarch64-apple-darwin.mcpb
+dist/acc-mcp-v0.1.12-aarch64-apple-darwin.sha256
+dist/acc-mcp-v0.1.12-aarch64-unknown-linux-musl.mcpb
+dist/acc-mcp-v0.1.12-aarch64-unknown-linux-musl.sha256
+dist/acc-mcp-v0.1.12-x86_64-unknown-linux-musl.mcpb
+dist/acc-mcp-v0.1.12-x86_64-unknown-linux-musl.sha256
+dist/acc-mcp-v0.1.12-x86_64-pc-windows-msvc.mcpb
+dist/acc-mcp-v0.1.12-x86_64-pc-windows-msvc.sha256
 dist/server.<target>.json
 dist/server.mcpb-all.json
 ```
@@ -95,14 +95,14 @@ Release. Do not commit `dist/`; release artifacts belong on GitHub Releases.
 The preparation script is a dry run unless `ACC_UPLOAD_MCPB_ASSETS=1` is set:
 
 ```bash
-ACC_UPLOAD_MCPB_ASSETS=1 scripts/prepare-mcpb-release-assets.sh v0.1.6
+ACC_UPLOAD_MCPB_ASSETS=1 scripts/prepare-mcpb-release-assets.sh v0.1.12
 ```
 
 After the upload, verify the release and generated metadata before copying the
 metadata into the root:
 
 ```bash
-scripts/check-mcpb-release-assets.sh v0.1.6 dist/server.mcpb-all.json
+scripts/check-mcpb-release-assets.sh v0.1.12 dist/server.mcpb-all.json
 ```
 
 The check must pass before `server.json` is advanced to the new version. A
@@ -117,9 +117,9 @@ already the publishable metadata file.
 For a new release, regenerate it from the generated multi-package file:
 
 ```bash
-scripts/advance-mcpb-server-json.sh v0.1.6 dist/server.mcpb-all.json
-ACC_ADVANCE_SERVER_JSON=1 scripts/advance-mcpb-server-json.sh v0.1.6 dist/server.mcpb-all.json
-scripts/check-release-alignment.sh v0.1.6 server.json
+scripts/advance-mcpb-server-json.sh v0.1.12 dist/server.mcpb-all.json
+ACC_ADVANCE_SERVER_JSON=1 scripts/advance-mcpb-server-json.sh v0.1.12 dist/server.mcpb-all.json
+scripts/check-release-alignment.sh v0.1.12 server.json
 ```
 
 The official registry validates every package entry in `packages[]`. Keeping all

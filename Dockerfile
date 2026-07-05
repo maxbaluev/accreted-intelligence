@@ -1,7 +1,7 @@
 # acc — TIER C universal container (runs anywhere Docker runs)
 # =============================================================================
-# The pragmatic cross-OS answer: a reproducible Linux x86_64 image you can run on
-# any host with Docker (incl. Windows / macOS via Docker Desktop, and locked-down
+# The pragmatic cross-OS answer: a reproducible Linux image you can run on any
+# host with Docker (incl. Windows / macOS via Docker Desktop, and locked-down
 # boxes where the native install.sh can't fetch system deps). The owner SUBSTRATE
 # (acc.db) lives on a MOUNTED VOLUME at /data — owner-owned, survives rebuilds.
 #
@@ -28,47 +28,24 @@
 # =============================================================================
 
 # ---------------------------------------------------------------------------
-# STAGE 1 — build: compile the acc binary with the pinned toolchain (1.96).
-# On unix rusqlite LINKS the prebuilt system libsqlite3 (libsqlite3-dev below),
-# skipping the bundled SQLite-C amalgamation compile (~96s); the encoders/ dir is
-# include_str!'d into the binary at compile time, so it must be present in the build
-# context.
-# ---------------------------------------------------------------------------
-FROM rust:1.96-bookworm AS build
-WORKDIR /app
-
-# Copy the crate. Cargo.lock is committed → a reproducible, locked resolve.
-COPY Cargo.toml Cargo.lock ./
-COPY src ./src
-COPY encoders ./encoders
-
-# System SQLite dev lib (header + .so) — rusqlite links it instead of compiling the
-# bundled amalgamation. pkg-config lets libsqlite3-sys discover it.
-RUN apt-get update \
- && apt-get install -y --no-install-recommends pkg-config libsqlite3-dev \
- && rm -rf /var/lib/apt/lists/*
-
-# Release build (LTO + codegen-units=1 per Cargo.toml [profile.release]).
-# --locked: never let a fresh resolve drift from the committed Cargo.lock.
-RUN cargo build --release --locked
-
-# ---------------------------------------------------------------------------
-# STAGE 2 — runtime: slim Debian + the runtime deps the binary needs.
+# Runtime: slim Debian + the runtime deps the public release binary needs.
 #   bubblewrap     — the sandbox for `act exec` runtimes (network-isolated, RO).
 #   ca-certificates — TLS for the brain client + HuggingFace model download.
 #   curl           — fetches the astral `uv` installer (drives the encoder env).
 #   python3        — the encoder subprocess interpreter (uv manages its env).
 # The encoder Python deps themselves are NOT baked in: `uv` resolves them on the
-# first embedder run (PEP-723 inline metadata in encoders/*.py), cached into the
-# /models + uv cache volumes so the cost is paid once.
+# first embedder run, cached into the /models + uv cache volumes so the cost is
+# paid once.
 # ---------------------------------------------------------------------------
 FROM debian:bookworm-slim AS runtime
+ARG ACC_VERSION=latest
 
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       bubblewrap \
       ca-certificates \
       curl \
+      tar \
       python3 \
       python3-venv \
       libsqlite3-0 \
@@ -81,11 +58,30 @@ RUN apt-get update \
 ENV UV_INSTALL_DIR=/usr/local/bin
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh
 
-# The acc binary (the only build artifact we need).
-COPY --from=build /app/target/release/acc /usr/local/bin/acc
-# encoders/ is compiled INTO the binary; we still copy it for reference/parity
-# and so an operator can inspect the PEP-723 headers inside the container.
-COPY --from=build /app/encoders /opt/acc/encoders
+# The public repo does not ship private engine source. Install the verified Linux
+# release binary instead.
+RUN set -eux; \
+    arch="$(dpkg --print-architecture)"; \
+    case "$arch" in \
+      amd64) acc_target="x86_64-unknown-linux-musl" ;; \
+      arm64) acc_target="aarch64-unknown-linux-musl" ;; \
+      *) echo "unsupported Docker architecture: $arch" >&2; exit 1 ;; \
+    esac; \
+    tag="$ACC_VERSION"; \
+    if [ "$tag" = "latest" ]; then \
+      tag="$(python3 -c 'import json, urllib.request; print(json.load(urllib.request.urlopen("https://api.github.com/repos/maxbaluev/accreted-intelligence/releases/latest", timeout=30))["tag_name"])')"; \
+    fi; \
+    case "$tag" in v*) ;; *) tag="v$tag" ;; esac; \
+    asset="acc-${tag}-${acc_target}.tar.gz"; \
+    base="https://github.com/maxbaluev/accreted-intelligence/releases/download/${tag}"; \
+    curl -fsSL "$base/sha256sums.txt" -o /tmp/sha256sums.txt; \
+    curl -fsSL "$base/$asset" -o "/tmp/$asset"; \
+    (cd /tmp && grep "  $asset\$" sha256sums.txt | sha256sum -c -); \
+    mkdir -p /tmp/acc-release; \
+    tar -xzf "/tmp/$asset" -C /tmp/acc-release; \
+    find /tmp/acc-release -type f -name acc -exec install -m 0755 {} /usr/local/bin/acc \; -quit; \
+    test -x /usr/local/bin/acc; \
+    rm -rf /tmp/acc-release /tmp/sha256sums.txt "/tmp/$asset"
 
 # The container entry (sets up the substrate + pin, then serves MCP / status / shell).
 COPY scripts/docker-entrypoint.sh /usr/local/bin/acc-entrypoint

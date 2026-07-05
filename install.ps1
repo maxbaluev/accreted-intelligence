@@ -37,6 +37,10 @@ ENV KNOBS (mirrors install.sh's Env section):
   ACC_NO_BROWSER=1      skip the browser capability
   ACC_TIER=<lane>       force the embedder lane (skip the host probe's pick)
   ACC_INSTALL=source    skip the phase-3 prebuilt-release fetch; always build from source
+  ACC_INSTALL_REF / ACC_INSTALL_SOURCE
+                        optional local attribution receipt fields; never sent by installer
+  ACC_INSTALL_ATTRIBUTION_ONLY=1
+                        write that receipt and exit, for controlled verifier runs
 
 ENGINE LANE HONESTY: the acc windows engine port is IN FLIGHT. Phase 3 first tries the
 PREBUILT release lane (sha256-verified download of acc.exe -- no VS Build Tools needed
@@ -140,6 +144,39 @@ $ConfigHome     = Join-Path (Get-WinAppData) 'acc'        # auth.json + model.js
 # install and is registered as the canonical pointer once the db exists.
 $ExplicitDbPath = -not [string]::IsNullOrWhiteSpace($DbPath)
 if (-not $DbPath) { $DbPath = Join-Path $ConfigHome 'acc.db' }
+
+function Write-InstallAttributionReceipt {
+  $ref = '' + $env:ACC_INSTALL_REF
+  $sourceRef = '' + $env:ACC_INSTALL_SOURCE
+  if ([string]::IsNullOrEmpty($ref) -and [string]::IsNullOrEmpty($sourceRef)) {
+    return $false
+  }
+  if (-not (Test-Path -LiteralPath $ConfigHome)) {
+    New-Item -ItemType Directory -Force -Path $ConfigHome | Out-Null
+  }
+  $receipt = Join-Path $ConfigHome 'install-attribution.env'
+  $captured = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+  @(
+    "ref=$ref",
+    "source_ref=$sourceRef",
+    'source=ACC_INSTALL_REF+ACC_INSTALL_SOURCE',
+    'note=local install attribution receipt; not sent by installer',
+    "captured_at_utc=$captured"
+  ) | Set-Content -LiteralPath $receipt -Encoding ASCII
+  return $true
+}
+
+if ($env:ACC_INSTALL_REF -or $env:ACC_INSTALL_SOURCE -or $env:ACC_INSTALL_ATTRIBUTION_ONLY -eq '1') {
+  $wroteAttribution = Write-InstallAttributionReceipt
+  if ($wroteAttribution) {
+    Write-Host "acc install: wrote local install attribution receipt ($(Join-Path $ConfigHome 'install-attribution.env'))"
+  } elseif ($env:ACC_INSTALL_ATTRIBUTION_ONLY -eq '1') {
+    throw 'acc install: ACC_INSTALL_ATTRIBUTION_ONLY requires ACC_INSTALL_REF or ACC_INSTALL_SOURCE'
+  }
+  if ($env:ACC_INSTALL_ATTRIBUTION_ONLY -eq '1') {
+    exit 0
+  }
+}
 $CacheHome      = Join-Path (Get-WinLocalAppData) 'acc'   # caches
 $RunDir         = Join-Path $CacheHome 'run'               # daemon endpoint home
 $EmbPortFile    = Join-Path $RunDir 'embedder.port'

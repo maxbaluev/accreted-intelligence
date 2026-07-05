@@ -67,6 +67,10 @@
 #                            remote Modal model override; when unset on updates, the installer
 #                            preserves the existing substrate's primary model identity
 #        ACC_INSTALL=source skip the phase-3 prebuilt-release fetch; always build from source
+#        ACC_INSTALL_REF / ACC_INSTALL_SOURCE
+#                             optional local attribution receipt fields; never sent by installer
+#        ACC_INSTALL_ATTRIBUTION_ONLY=1
+#                             write that receipt and exit, for controlled verifier runs
 #        ACC_BROWSER_HOME / ACC_BROWSER_SOCK   browser env overrides
 #
 # Windows: native installs use install.ps1 (the same phase-machine in PowerShell). This
@@ -124,6 +128,35 @@ case "$OS" in
   *)      CANON_DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/acc" ;;
 esac
 DB="${DB_ARG:-$CANON_DATA_DIR/acc.db}"
+
+write_install_attribution_receipt() {
+  local ref="${ACC_INSTALL_REF:-}"
+  local source_ref="${ACC_INSTALL_SOURCE:-}"
+  local receipt="$CANON_DATA_DIR/install-attribution.env"
+  if [ -z "$ref$source_ref" ]; then
+    return 1
+  fi
+  mkdir -p "$CANON_DATA_DIR"
+  {
+    printf 'ref=%s\n' "$ref"
+    printf 'source_ref=%s\n' "$source_ref"
+    printf 'source=ACC_INSTALL_REF+ACC_INSTALL_SOURCE\n'
+    printf 'note=local install attribution receipt; not sent by installer\n'
+    printf 'captured_at_utc=%s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+  } >"$receipt"
+}
+
+if [ -n "${ACC_INSTALL_REF:-}" ] || [ -n "${ACC_INSTALL_SOURCE:-}" ] || [ "${ACC_INSTALL_ATTRIBUTION_ONLY:-0}" = "1" ]; then
+  if write_install_attribution_receipt; then
+    printf 'acc install: wrote local install attribution receipt (%s)\n' "$CANON_DATA_DIR/install-attribution.env"
+  elif [ "${ACC_INSTALL_ATTRIBUTION_ONLY:-0}" = "1" ]; then
+    printf 'acc install: ACC_INSTALL_ATTRIBUTION_ONLY requires ACC_INSTALL_REF or ACC_INSTALL_SOURCE\n' >&2
+    exit 1
+  fi
+  if [ "${ACC_INSTALL_ATTRIBUTION_ONLY:-0}" = "1" ]; then
+    exit 0
+  fi
+fi
 
 # REPO_IS_CLONE — is $REPO the HIDDEN bootstrap clone (~/.local/share/acc/src, the dir the
 # one-liner clones into and cd's to), rather than a real project the user works in? The
