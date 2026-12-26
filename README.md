@@ -7,6 +7,8 @@
 [![Works with](https://img.shields.io/badge/works%20with-Claude%20Code%20·%20OpenCode%20·%20Codex%20·%20Cursor-7c3aed)](#install)
 [![Platform](https://img.shields.io/badge/platform-Linux%20·%20macOS%20·%20Windows-555)](#install)
 [![Live](https://img.shields.io/badge/live-accint.xyz-3fb950)](https://accint.xyz/?ref=github-readme&utm_source=github&utm_campaign=readme)
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-maxbaluev-accreted-intelligence-9da39f11/badge.svg)](https://www.tensorblock.co/mcp/servers/github-maxbaluev-accreted-intelligence-9da39f11)
+
 
 > Make your AI work compound. Offload the task. Never the learning.
 
